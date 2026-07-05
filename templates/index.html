@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div style="min-height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;position:relative;overflow:hidden">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%, rgba(0,212,255,.12) 0%, transparent 70%);pointer-events:none"></div>
+  <div style="position:absolute;top:20%;left:10%;width:300px;height:300px;background:rgba(0,212,255,.04);border-radius:50%;filter:blur(60px)"></div>
+  <div style="position:absolute;bottom:20%;right:10%;width:200px;height:200px;background:rgba(34,197,94,.04);border-radius:50%;filter:blur(40px)"></div>
+  <div style="position:relative;z-index:1;max-width:700px">
+    <div style="display:inline-flex;align-items:center;gap:.5rem;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2);border-radius:20px;padding:.4rem 1rem;font-size:.82rem;color:var(--cyan);margin-bottom:1.5rem">
+      <span style="width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s infinite"></span>
+      AI-Powered Fetal Health Monitoring
+    </div>
+    <h1 style="font-size:3.2rem;font-weight:800;line-height:1.15;margin-bottom:1rem;letter-spacing:-1px">
+      Fetal Health Monitoring<br><span style="color:var(--cyan)">And Risk Prediction</span>
+    </h1>
+    <p style="color:var(--muted);font-size:1.1rem;line-height:1.7;margin-bottom:2rem;max-width:550px;margin-left:auto;margin-right:auto">
+      Real-time fetal health classification using Gradient Boosting — detecting Normal, Suspect, and Pathological conditions with 94.6% accuracy.
+    </p>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap">
+      <a href="/login" class="btn btn-primary"...>Doctor / Patient Login</a>
+      <a href="/register_doctor" class="btn btn-outline"...>Doctor Sign Up</a>
+    </div>
+    <div style="display:flex;gap:2.5rem;justify-content:center;margin-top:3rem;flex-wrap:wrap">
+      <div><div style="font-size:1.8rem;font-weight:700;color:var(--cyan)">94.6%</div><div style="font-size:.82rem;color:var(--muted)">Model Accuracy</div></div>
+      <div style="width:1px;background:var(--border)"></div>
+      <div><div style="font-size:1.8rem;font-weight:700;color:var(--green)">21</div><div style="font-size:.82rem;color:var(--muted)">CTG Parameters</div></div>
+      <div style="width:1px;background:var(--border)"></div>
+      <div><div style="font-size:1.8rem;font-weight:700;color:var(--yellow)">3</div><div style="font-size:.82rem;color:var(--muted)">Health Classes</div></div>
+    </div>
+  </div>
+</div>
+<div style="background:var(--surface);border-top:1px solid var(--border);padding:3rem 2rem">
+  <div style="max-width:1000px;margin:0 auto">
+    <h2 style="text-align:center;font-size:1.5rem;margin-bottom:2rem;color:var(--white)">How It Works</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1.5rem">
+      {% for icon,title,desc in [('📊','Input Data','Enter CTG parameters manually or upload a CSV file'),('🧠','AI Analysis','Gradient Boosting model analyzes 21 fetal health parameters'),('🎯','Get Result','Color-coded result with risk percentage and confidence score'),('📄','Download Report','Generate a detailed PDF report with precautionary advice'),('💬','AI Chatbot','Get personalized recommendations from our Gemini AI assistant'),('📱','SMS Alert','Receive instant notifications on your mobile number')] %}
+      <div class="card" style="text-align:center">
+        <div style="font-size:2rem;margin-bottom:.8rem">{{ icon }}</div>
+        <div style="font-weight:600;margin-bottom:.4rem;color:var(--white)">{{ title }}</div>
+        <div style="font-size:.82rem;color:var(--muted);line-height:1.5">{{ desc }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<style>@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}</style>
+{% endblock %}

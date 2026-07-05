@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container" style="max-width:900px">
+  <h2 style="color:var(--white);margin-bottom:.3rem">Fetal Health Prediction</h2>
+  <p style="color:var(--muted);font-size:.88rem;margin-bottom:1.5rem">Upload hospital CTG report (PDF/CSV) or enter parameters manually</p>
+
+  {% if result %}
+  <!-- RESULT SECTION ONLY - no form below -->
+  {% set c = {'Normal':'#22c55e','Suspect':'#f59e0b','Pathological':'#ef4444'}[result.status] %}
+  {% set icon = {'Normal':'✅','Suspect':'⚠️','Pathological':'🚨'}[result.status] %}
+
+  <div style="background:rgba(0,0,0,.3);border:2px solid {{ c }};border-radius:16px;padding:2rem;margin-bottom:1.5rem;position:relative;overflow:hidden">
+    <div style="position:absolute;top:0;right:0;width:200px;height:200px;background:{{ c }};opacity:.04;border-radius:50%;transform:translate(50px,-50px)"></div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+      <div>
+        <div style="font-size:.75rem;color:var(--muted);margin-bottom:.3rem;text-transform:uppercase;letter-spacing:.5px">Prediction Result</div>
+        <div style="font-size:2.8rem;font-weight:800;color:{{ c }}">{{ icon }} {{ result.status }}</div>
+        <div style="margin-top:.5rem;display:flex;flex-direction:column;gap:.2rem">
+          <div style="color:var(--muted);font-size:.88rem">Patient: <strong style="color:var(--white)">{{ result.patient_name }}</strong></div>
+          {% if result.patient_id %}
+          <div style="color:var(--muted);font-size:.82rem">ID: <span style="color:var(--cyan)">{{ result.patient_id }}</span></div>
+          {% endif %}
+          <div style="color:var(--muted);font-size:.82rem">{{ result.timestamp }}</div>
+        </div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:.72rem;color:var(--muted);margin-bottom:.5rem;text-transform:uppercase">Confidence Score</div>
+        <div style="width:110px;height:110px;border-radius:50%;background:conic-gradient({{ c }} {{ result.confidence }}%, var(--border) 0);display:flex;align-items:center;justify-content:center">
+          <div style="width:84px;height:84px;background:var(--card);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;color:{{ c }}">{{ result.confidence }}%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Precautions -->
+    <div style="margin-top:1.5rem">
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:.8rem;text-transform:uppercase;letter-spacing:.5px">Precautionary Recommendations</div>
+      <div style="display:grid;gap:.4rem">
+        {% for p in result.precautions %}
+        <div style="display:flex;gap:.6rem;align-items:flex-start;padding:.55rem .8rem;background:rgba(255,255,255,.03);border-radius:8px;font-size:.85rem">
+          <span style="color:{{ c }};flex-shrink:0">▸</span><span>{{ p }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div style="display:flex;gap:.8rem;margin-top:1.5rem;flex-wrap:wrap">
+      <button onclick="downloadPDF()" class="btn btn-primary">📄 Download PDF Report</button>
+      <button onclick="toggleChat()" class="btn btn-outline">💬 AI Assistant</button>
+      {% if result.patient_id %}
+      <a href="/patient_profile/{{ result.patient_id }}" class="btn" style="background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.3)">📋 View Full Profile</a>
+      {% endif %}
+      {% if result.patient_phone %}
+      <button onclick="sendSMS()" class="btn" style="background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.3)">📱 Send SMS Alert</button>
+      {% endif %}
+      <a href="/predict" class="btn btn-outline">🔄 New Prediction</a>
+    </div>
+  </div>
+
+  <!-- AI Chatbot -->
+  <div id="chatbox" style="display:none;margin-bottom:1.5rem" class="card">
+    <div style="display:flex;align-items:center;gap:.8rem;margin-bottom:1rem">
+      <h4 style="color:var(--white)">💬 AI Health Assistant</h4>
+      {% if result.history_context %}
+      <span style="background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2);padding:.15rem .6rem;border-radius:12px;font-size:.75rem">📊 Using patient history</span>
+      {% endif %}
+    </div>
+    <div id="chat-messages" style="height:240px;overflow-y:auto;padding:.8rem;background:var(--surface);border-radius:8px;margin-bottom:1rem;display:flex;flex-direction:column;gap:.6rem">
+      <div style="padding:.6rem .9rem;background:rgba(0,212,255,.1);border-radius:8px;font-size:.85rem;max-width:85%;align-self:flex-start">
+        Hi! I'm your AI assistant. {% if result.history_context %}I have access to this patient's visit history for more accurate advice.{% endif %} Ask me anything about fetal health or pregnancy care! 😊
+      </div>
+    </div>
+    <div style="display:flex;gap:.5rem">
+      <input id="chat-input" placeholder="Ask about symptoms, diet, precautions..." style="flex:1" onkeydown="if(event.key==='Enter')sendChat()">
+      <button onclick="sendChat()" class="btn btn-primary">Send</button>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- PREDICTION FORM -->
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;flex-wrap:wrap;gap:.8rem">
+      <h3 style="color:var(--white)">CTG Parameters</h3>
+      <label class="btn btn-outline" style="cursor:pointer;font-size:.82rem">
+        📂 Upload CSV / PDF
+        <input type="file" accept=".csv,.pdf" onchange="handleUpload(this)" style="display:none">
+      </label>
+    </div>
+
+    <div id="csv-msg" style="display:none;padding:.6rem .9rem;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;font-size:.85rem;color:var(--green);margin-bottom:1rem"></div>
+
+    <form method="POST">
+      <!-- Patient Selection -->
+      {% if patient_list %}
+      <div class="form-group" style="margin-bottom:1rem">
+        <label style="font-size:.85rem;color:var(--cyan);font-weight:600">Select Existing Patient (or fill manually below)</label>
+        <select name="patient_id" onchange="fillPatient(this)" style="margin-top:.3rem">
+          <option value="">-- Select registered patient --</option>
+          {% for pid, pd in patient_list.items() %}
+          <option value="{{ pid }}" {% if selected_pid == pid %}selected{% endif %}>{{ pid }} — {{ pd.name }} ({{ pd.phone }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="height:1px;background:var(--border);margin-bottom:1rem"></div>
+      {% endif %}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+        <div class="form-group">
+          <label>Patient Name</label>
+          <input name="patient_name" id="patient_name_input" placeholder="e.g. Priya S" value="{{ prefill_name or session.name }}">
+        </div>
+        <div class="form-group">
+          <label>Patient Mobile</label>
+          <input name="patient_phone" id="patient_phone_input" placeholder="+91 XXXXXXXXXX" type="tel" value="{{ prefill_phone or '' }}">
+        </div>
+      </div>
+
+      <div style="height:1px;background:var(--border);margin-bottom:1rem"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.9rem">
+        {% for feat in features %}
+        <div class="form-group">
+          <label>{{ labels[feat] }}</label>
+          <input name="{{ feat }}" id="f_{{ feat|replace(' ','_') }}" placeholder="0.0" type="number" step="any" required>
+        </div>
+        {% endfor %}
+      </div>
+      <div style="margin-top:1.5rem;display:flex;gap:.8rem">
+        <button type="submit" class="btn btn-primary" style="padding:.7rem 2rem;font-size:.95rem">🔬 Predict Now</button>
+        <button type="reset" class="btn btn-outline">Clear</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+const resultData = {{ result | tojson if result else 'null' }};
+const patientData = {{ patient_list | tojson if patient_list else '{}' }};
+
+function fillPatient(sel) {
+  const pid = sel.value;
+  if (!pid || !patientData[pid]) return;
+  const p = patientData[pid];
+  document.getElementById('patient_name_input').value = p.name || '';
+  document.getElementById('patient_phone_input').value = p.phone || '';
+}
+
+function handleUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  const isPDF = file.name.toLowerCase().endsWith('.pdf');
+  const endpoint = isPDF ? '/upload_pdf' : '/upload_csv';
+  const msg = document.getElementById('csv-msg');
+  msg.style.display = 'none';
+  fetch(endpoint, {method:'POST', body:fd})
+    .then(r=>r.json()).then(data=>{
+      if (data.error) { alert('Error: '+data.error); return; }
+      let filled = 0;
+      for (const [key, val] of Object.entries(data)) {
+        const id = 'f_' + key.replace(/ /g,'_');
+        const el = document.getElementById(id);
+        if (el) { el.value = val; filled++; }
+        if (key === 'patient_name') document.getElementById('patient_name_input').value = val;
+        if (key === 'patient_phone') document.getElementById('patient_phone_input').value = val;
+      }
+      msg.innerHTML = isPDF
+        ? `✅ PDF uploaded! ${filled}/21 values auto-extracted from hospital report.`
+        : `✅ CSV loaded! ${filled}/21 values auto-filled.`;
+      msg.style.display = 'block';
+    }).catch(()=>alert('Upload failed. Try again.'));
+}
+
+function downloadPDF() {
+  if (!resultData) return;
+  fetch('/download_report', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(resultData)
+  }).then(r=>r.blob()).then(blob=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fetal_report.pdf';
+    a.click();
+  });
+}
+
+function toggleChat() {
+  const box = document.getElementById('chatbox');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  const msgs = document.getElementById('chat-messages');
+  msgs.innerHTML += `<div style="padding:.6rem .9rem;background:rgba(0,212,255,.15);border-radius:8px;font-size:.85rem;max-width:80%;align-self:flex-end">${msg}</div>`;
+  msgs.innerHTML += `<div style="padding:.6rem .9rem;background:rgba(255,255,255,.04);border-radius:8px;font-size:.85rem;max-width:85%;align-self:flex-start;color:var(--muted)">Thinking...</div>`;
+  input.value = '';
+  msgs.scrollTop = msgs.scrollHeight;
+  fetch('/gemini_chat', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      message: msg,
+      status: resultData ? resultData.status : '',
+      history_context: resultData ? (resultData.history_context || '') : ''
+    })
+  }).then(r=>r.json()).then(data=>{
+    const all = msgs.querySelectorAll('div');
+    all[all.length-1].remove();
+    msgs.innerHTML += `<div style="padding:.6rem .9rem;background:rgba(255,255,255,.06);border-radius:8px;font-size:.85rem;max-width:85%;align-self:flex-start">${data.reply}</div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  });
+}
+
+function sendSMS() {
+  const status = resultData ? resultData.status : '';
+  const conf = resultData ? resultData.confidence : '';
+  alert(`📱 SMS would be sent to ${resultData ? resultData.patient_phone : ''}:\n\n"FetalGuard Alert: Fetal health status is ${status} (Confidence: ${conf}%). Please follow your doctor's advice."\n\nIntegrate Twilio API to send real SMS.`);
+}
+</script>
+{% endblock %}

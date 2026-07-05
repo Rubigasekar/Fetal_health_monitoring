@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container">
+  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:2rem;flex-wrap:wrap">
+    <a href="/doctor" style="color:var(--muted);font-size:.88rem">← Dashboard</a>
+    <span style="color:var(--border)">/</span>
+    <span style="color:var(--white)">Patient Profile</span>
+  </div>
+
+  <!-- Patient Info Card -->
+  <div class="card" style="margin-bottom:1.5rem">
+    <div style="display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap">
+      <div style="width:70px;height:70px;background:rgba(0,212,255,.15);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8rem;flex-shrink:0">🤰</div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+          <h2 style="color:var(--white);font-size:1.4rem">{{ patient.name }}</h2>
+          <span style="background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.2);padding:.2rem .8rem;border-radius:20px;font-size:.82rem;font-weight:600">{{ patient_id }}</span>
+        </div>
+        <div style="display:flex;gap:1.5rem;margin-top:.5rem;flex-wrap:wrap">
+          <span style="color:var(--muted);font-size:.85rem">📞 {{ patient.phone }}</span>
+          <span style="color:var(--muted);font-size:.85rem">🩸 {{ patient.blood_group }}</span>
+          <span style="color:var(--muted);font-size:.85rem">👶 {{ patient.gestational_age }}</span>
+          <span style="color:var(--muted);font-size:.85rem">🎂 {{ patient.age }} years</span>
+        </div>
+      </div>
+      <a href="/predict?pid={{ patient_id }}" class="btn btn-primary">+ New Visit</a>
+    </div>
+  </div>
+
+  <!-- Visit Summary -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:1.5rem">
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--cyan)">{{ patient.visits|length }}</div><div style="font-size:.8rem;color:var(--muted)">Total Visits</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--green)">{{ patient.visits|selectattr('status','eq','Normal')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Normal</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--yellow)">{{ patient.visits|selectattr('status','eq','Suspect')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Suspect</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--red)">{{ patient.visits|selectattr('status','eq','Pathological')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Pathological</div></div>
+  </div>
+
+  {% if patient.visits and patient.visits|length > 1 %}
+  <!-- Trend Chart -->
+  <div class="card" style="margin-bottom:1.5rem">
+    <h3 style="color:var(--white);margin-bottom:.3rem">📈 Health Trend Over Time</h3>
+    <p style="color:var(--muted);font-size:.82rem;margin-bottom:1rem">Tracking fetal health status across visits — early warning if trend worsens</p>
+    <div style="position:relative;height:280px">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Visit History -->
+  <div class="card">
+    <h3 style="color:var(--white);margin-bottom:1.2rem">Visit History</h3>
+    {% if patient.visits %}
+    <table>
+      <thead><tr><th>Visit</th><th>Date & Time</th><th>Status</th><th>Confidence</th><th>Key Parameters</th></tr></thead>
+      <tbody>
+        {% for v in patient.visits|reverse %}
+        <tr>
+          <td style="color:var(--cyan);font-weight:600">Visit {{ patient.visits|length - loop.index0 }}</td>
+          <td style="color:var(--muted)">{{ v.timestamp }}</td>
+          <td><span class="badge-{{ v.status|lower }}">{{ v.status }}</span></td>
+          <td style="color:var(--cyan)">{{ v.confidence }}%</td>
+          <td style="font-size:.82rem;color:var(--muted)">
+            FHR: {{ v['values']['baseline value'] if v['values'] and 'baseline value' in v['values'] else '—' }} |
+            Acc: {{ v['values']['accelerations'] if v['values'] and 'accelerations' in v['values'] else '—' }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:var(--muted)">No visits yet. <a href="/predict?pid={{ patient_id }}">Start first visit →</a></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if patient.visits and patient.visits|length > 1 %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const visits = {{ patient.visits | tojson }};
+const labels = visits.map(v => v.timestamp);
+const statusToNum = {'Normal': 1, 'Suspect': 2, 'Pathological': 3};
+const statusVals = visits.map(v => statusToNum[v.status]);
+const confVals = visits.map(v => v.confidence);
+const statusColors = visits.map(v => ({'Normal':'#22c55e','Suspect':'#f59e0b','Pathological':'#ef4444'}[v.status]));
+
+const ctx = document.getElementById('trendChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: labels,
+    datasets: [
+      {
+        label: 'Health Status',
+        data: statusVals,
+        borderColor: '#00d4ff',
+        backgroundColor: 'rgba(0,212,255,.1)',
+        tension: 0.3,
+        fill: true,
+        pointBackgroundColor: statusColors,
+        pointRadius: 7,
+        pointHoverRadius: 9,
+        yAxisID: 'y',
+        borderWidth: 2,
+      },
+      {
+        label: 'Confidence %',
+        data: confVals,
+        borderColor: '#7c8db0',
+        borderDash: [4,4],
+        backgroundColor: 'transparent',
+        tension: 0.3,
+        pointRadius: 3,
+        yAxisID: 'y1',
+        borderWidth: 1.5,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#e2e8f0' } },
+      tooltip: {
+        callbacks: {
+          label: function(ctx) {
+            if (ctx.dataset.label === 'Health Status') {
+              const map = {1:'Normal',2:'Suspect',3:'Pathological'};
+              return 'Status: ' + map[ctx.raw];
+            }
+            return 'Confidence: ' + ctx.raw + '%';
+          }
+        }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#7c8db0', font: {size: 9} }, grid: { color: '#2a2a55' } },
+      y: {
+        position: 'left',
+        min: 0.5, max: 3.5,
+        ticks: {
+          color: '#7c8db0',
+          stepSize: 1,
+          callback: function(val) { return {1:'Normal',2:'Suspect',3:'Pathological'}[val] || ''; }
+        },
+        grid: { color: '#2a2a55' }
+      },
+      y1: {
+        position: 'right',
+        min: 0, max: 100,
+        ticks: { color: '#7c8db0', callback: v => v + '%' },
+        grid: { display: false }
+      }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

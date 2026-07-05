@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container">
+  <div style="margin-bottom:2rem">
+    <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+      <h1 style="font-size:1.8rem;color:var(--white)">My Health Dashboard</h1>
+      <span style="background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.2);padding:.2rem .8rem;border-radius:20px;font-size:.82rem;font-weight:600">{{ patient_id }}</span>
+    </div>
+    <p style="color:var(--muted);font-size:.9rem">Welcome, {{ patient.name }}</p>
+  </div>
+
+  <!-- Stats -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:1.5rem">
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--cyan)">{{ patient.visits|length }}</div><div style="font-size:.8rem;color:var(--muted)">Total Visits</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--green)">{{ patient.visits|selectattr('status','eq','Normal')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Normal</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--yellow)">{{ patient.visits|selectattr('status','eq','Suspect')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Suspect</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.5rem;font-weight:700;color:var(--red)">{{ patient.visits|selectattr('status','eq','Pathological')|list|length }}</div><div style="font-size:.8rem;color:var(--muted)">Pathological</div></div>
+  </div>
+
+  {% if patient.visits %}
+  {% set last = patient.visits[-1] %}
+  {% set c = {'Normal':'#22c55e','Suspect':'#f59e0b','Pathological':'#ef4444'}[last.status] %}
+  {% set icon = {'Normal':'✅','Suspect':'⚠️','Pathological':'🚨'}[last.status] %}
+  <div class="card" style="margin-bottom:1.5rem;border-color:{{ c }}">
+    <div style="font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.4rem">Latest Result — {{ last.timestamp }}</div>
+    <div style="font-size:1.8rem;font-weight:800;color:{{ c }}">{{ icon }} {{ last.status }} <span style="font-size:1rem;color:var(--muted);font-weight:400">({{ last.confidence }}% confidence)</span></div>
+  </div>
+  {% endif %}
+
+  {% if patient.visits and patient.visits|length > 1 %}
+  <div class="card" style="margin-bottom:1.5rem">
+    <h3 style="color:var(--white);margin-bottom:.3rem">📈 My Health Trend</h3>
+    <p style="color:var(--muted);font-size:.82rem;margin-bottom:1rem">Your fetal health status across visits</p>
+    <div style="position:relative;height:260px">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Visit History -->
+  <div class="card">
+    <h3 style="color:var(--white);margin-bottom:1.2rem">My Visit History</h3>
+    {% if patient.visits %}
+    <table>
+      <thead><tr><th>Visit</th><th>Date & Time</th><th>Status</th><th>Confidence</th></tr></thead>
+      <tbody>
+        {% for v in patient.visits|reverse %}
+        <tr>
+          <td style="color:var(--cyan);font-weight:600">Visit {{ patient.visits|length - loop.index0 }}</td>
+          <td style="color:var(--muted)">{{ v.timestamp }}</td>
+          <td><span class="badge-{{ v.status|lower }}">{{ v.status }}</span></td>
+          <td style="color:var(--cyan)">{{ v.confidence }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:var(--muted)">No health records yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if patient.visits and patient.visits|length > 1 %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const visits = {{ patient.visits | tojson }};
+const labels = visits.map(v => v.timestamp);
+const statusToNum = {'Normal': 1, 'Suspect': 2, 'Pathological': 3};
+const statusVals = visits.map(v => statusToNum[v.status]);
+const statusColors = visits.map(v => ({'Normal':'#22c55e','Suspect':'#f59e0b','Pathological':'#ef4444'}[v.status]));
+
+new Chart(document.getElementById('trendChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: labels,
+    datasets: [{
+      label: 'Health Status',
+      data: statusVals,
+      borderColor: '#00d4ff',
+      backgroundColor: 'rgba(0,212,255,.1)',
+      tension: 0.3,
+      fill: true,
+      pointBackgroundColor: statusColors,
+      pointRadius: 7,
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#e2e8f0' } },
+      tooltip: {
+        callbacks: {
+          label: ctx => 'Status: ' + {1:'Normal',2:'Suspect',3:'Pathological'}[ctx.raw]
+        }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#7c8db0', font: {size: 9} }, grid: { color: '#2a2a55' } },
+      y: {
+        min: 0.5, max: 3.5,
+        ticks: { color: '#7c8db0', stepSize: 1, callback: v => ({1:'Normal',2:'Suspect',3:'Pathological'}[v] || '') },
+        grid: { color: '#2a2a55' }
+      }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

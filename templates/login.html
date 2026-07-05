@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block content %}
+<div style="min-height:85vh;display:flex;align-items:center;justify-content:center;padding:2rem">
+  <div style="width:100%;max-width:420px">
+    <div class="card" style="padding:2.5rem">
+      <div style="text-align:center;margin-bottom:1.5rem">
+        <div style="font-size:2.5rem;margin-bottom:.5rem">🏥</div>
+        <h2 style="font-size:1.5rem;color:var(--white)">Welcome to FetalGuard</h2>
+        <p style="color:var(--muted);font-size:.88rem;margin-top:.4rem">Select your login type</p>
+      </div>
+
+      <!-- Tabs -->
+      <div style="display:flex;gap:.5rem;margin-bottom:1.5rem;background:var(--surface);border-radius:10px;padding:.3rem">
+        <button onclick="showTab('doctor')" id="tab-doctor" class="tab-btn" style="flex:1;padding:.55rem;border-radius:8px;border:none;background:var(--cyan);color:var(--bg);font-weight:600;font-size:.85rem;cursor:pointer;transition:.2s">👨‍⚕️ Doctor</button>
+        <button onclick="showTab('patient')" id="tab-patient" class="tab-btn" style="flex:1;padding:.55rem;border-radius:8px;border:none;background:transparent;color:var(--muted);font-weight:600;font-size:.85rem;cursor:pointer;transition:.2s">🤰 Patient</button>
+      </div>
+
+      <!-- Doctor Login -->
+      <form method="POST" action="/login" id="doctor-form">
+        <input type="hidden" name="login_type" value="doctor">
+        <div class="form-group"><label>Username</label><input name="username" placeholder="Enter username" required></div>
+        <div class="form-group"><label>Password</label><input name="password" type="password" placeholder="Enter password" required></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:.75rem;font-size:.95rem;margin-top:.5rem">Sign In as Doctor</button>
+      </form>
+      <p id="doctor-register-link" style="text-align:center;margin-top:1rem;font-size:.85rem;color:var(--muted)">New doctor? <a href="/register_doctor">Create hospital account</a></p>
+
+      <!-- Patient Login -->
+      <form method="POST" action="/patient_login" id="patient-form" style="display:none">
+        <div class="form-group">
+          <label>Patient ID *</label>
+          <input name="patient_id" placeholder="e.g. FG-2026-0001" required style="text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input name="patient_name" placeholder="Enter your registered name" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:.75rem;font-size:.95rem;margin-top:.5rem">Sign In as Patient</button>
+        <p style="text-align:center;margin-top:.8rem;font-size:.78rem;color:var(--muted)">💡 Your Patient ID was given by your doctor during registration</p>
+      </form>
+
+      <div style="margin-top:1.5rem;padding:1rem;background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.1);border-radius:8px;font-size:.8rem;color:var(--muted)">
+        <strong style="color:var(--cyan)">Hospital Admin:</strong> admin / admin123<br>
+        <strong style="color:var(--cyan)">Example:</strong> Patient → ID: FG-2026-0001, Name: Priya Ramesh
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function showTab(type) {
+  const dForm = document.getElementById('doctor-form');
+  const pForm = document.getElementById('patient-form');
+  const dTab = document.getElementById('tab-doctor');
+  const pTab = document.getElementById('tab-patient');
+  const dLink = document.getElementById('doctor-register-link');
+  if (type === 'doctor') {
+    dForm.style.display = 'block'; pForm.style.display = 'none';
+    dLink.style.display = 'block';
+    dTab.style.background = 'var(--cyan)'; dTab.style.color = 'var(--bg)';
+    pTab.style.background = 'transparent'; pTab.style.color = 'var(--muted)';
+  } else {
+    dForm.style.display = 'none'; pForm.style.display = 'block';
+    dLink.style.display = 'none';
+    pTab.style.background = 'var(--cyan)'; pTab.style.color = 'var(--bg)';
+    dTab.style.background = 'transparent'; dTab.style.color = 'var(--muted)';
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{% block title %}Result - FetalCare AI{% endblock %}
+{% block extra_css %}
+<style>
+.result-banner { border-radius:20px; padding:2.5rem; text-align:center; margin-bottom:2rem; }
+.result-normal { background:linear-gradient(135deg,rgba(34,197,94,0.15),rgba(34,197,94,0.05)); border:1px solid rgba(34,197,94,0.3); }
+.result-suspect { background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(245,158,11,0.05)); border:1px solid rgba(245,158,11,0.3); }
+.result-pathological { background:linear-gradient(135deg,rgba(239,68,68,0.15),rgba(239,68,68,0.05)); border:1px solid rgba(239,68,68,0.3); }
+.result-label { font-size:3rem; font-weight:800; margin-bottom:0.5rem; }
+.normal-color { color:#22c55e; }
+.suspect-color { color:#f59e0b; }
+.pathological-color { color:#ef4444; }
+.proba-bar { height:10px; border-radius:5px; margin-top:4px; }
+.chat-box { height:320px; overflow-y:auto; background:var(--bg); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+.chat-msg { margin-bottom:0.75rem; }
+.chat-user { text-align:right; }
+.chat-bubble { display:inline-block; padding:8px 14px; border-radius:12px; max-width:80%; font-size:0.9rem; line-height:1.4; }
+.chat-bubble-user { background:var(--primary); color:white; }
+.chat-bubble-ai { background:var(--surface2); color:var(--text); }
+.sms-form { display:flex; gap:0.5rem; margin-top:1rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container">
+  {% set color_class = 'normal-color' if result=='Normal' else ('suspect-color' if result=='Suspect' else 'pathological-color') %}
+  {% set banner_class = 'result-normal' if result=='Normal' else ('result-suspect' if result=='Suspect' else 'result-pathological') %}
+  {% set emoji = '✅' if result=='Normal' else ('⚠️' if result=='Suspect' else '🚨') %}
+
+  <div class="result-banner {{ banner_class }}">
+    <div style="font-size:4rem;margin-bottom:0.5rem;">{{ emoji }}</div>
+    <div class="result-label {{ color_class }}">{{ result }}</div>
+    <div style="font-size:1.1rem;color:var(--muted);">Confidence: <strong style="color:var(--text);">{{ confidence }}%</strong></div>
+    <div style="color:var(--muted);font-size:0.9rem;margin-top:0.5rem;">Patient: {{ patient_info.name }} | {{ record.date }}</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+      <h3 style="margin-bottom:1rem;"><i class="fa-solid fa-chart-bar" style="color:var(--primary);"></i> Prediction Probabilities</h3>
+      {% set labels = ['Normal', 'Suspect', 'Pathological'] %}
+      {% set colors_list = ['#22c55e', '#f59e0b', '#ef4444'] %}
+      {% for i in range(3) %}
+      <div style="margin-bottom:1rem;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span style="font-size:0.9rem;">{{ labels[i] }}</span>
+          <span style="font-size:0.9rem;color:var(--muted);">{{ (proba[i]*100)|round(1) }}%</span>
+        </div>
+        <div style="background:var(--surface2);border-radius:5px;overflow:hidden;">
+          <div class="proba-bar" style="width:{{ (proba[i]*100)|round(1) }}%;background:{{ colors_list[i] }};"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:1rem;"><i class="fa-solid fa-notes-medical" style="color:var(--primary);"></i> Recommendations</h3>
+      {% if result == 'Normal' %}
+        <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem;line-height:2;">
+          <li>Continue regular prenatal check-ups every 4 weeks</li>
+          <li>Maintain a balanced diet rich in folic acid & iron</li>
+          <li>Stay hydrated — drink 8+ glasses of water daily</li>
+          <li>Light exercise like walking is recommended</li>
+          <li>Get 7–8 hours of adequate rest daily</li>
+        </ul>
+      {% elif result == 'Suspect' %}
+        <ul style="color:var(--muted);font-size:0.9rem;padding-left:1.2rem;line-height:2;">
+          <li>Schedule a follow-up appointment within 1 week</li>
+          <li>Increase monitoring frequency to every 2 weeks</li>
+          <li>Avoid strenuous physical activities</li>
+          <li>Monitor fetal movements daily (kick count)</li>
+          <li>Report any unusual symptoms immediately</li>
+        </ul>
+      {% else %}
+        <ul style="color:#fca5a5;font-size:0.9rem;padding-left:1.2rem;line-height:2;">
+          <li>⚠️ URGENT: Consult your gynecologist immediately</li>
+          <li>Hospital admission may be required</li>
+          <li>Complete bedrest is strongly advised</li>
+          <li>Continuous CTG monitoring recommended</li>
+          <li>Emergency medical intervention may be necessary</li>
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem;">
+    <!-- Gemini AI Chatbot -->
+    <div class="card">
+      <h3 style="margin-bottom:1rem;"><i class="fa-solid fa-robot" style="color:var(--primary);"></i> AI Health Assistant</h3>
+      <div style="margin-bottom:0.75rem;">
+        <label>Gemini API Key</label>
+        <input type="password" id="apiKey" placeholder="Enter your Gemini API key" style="font-size:0.85rem;">
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:4px;">Get free key at <a href="https://aistudio.google.com" target="_blank" style="color:var(--primary);">aistudio.google.com</a></div>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="chat-msg">
+          <div class="chat-bubble chat-bubble-ai">👋 Hi! I'm your AI health assistant. Ask me anything about your fetal health result or general pregnancy advice.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <input type="text" id="chatInput" placeholder="Ask a question..." onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="btn btn-primary" onclick="sendChat()" style="padding:10px 16px;white-space:nowrap;">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- SMS Notification -->
+    <div class="card">
+      <h3 style="margin-bottom:1rem;"><i class="fa-solid fa-message" style="color:var(--primary);"></i> SMS Notification</h3>
+      <div style="padding:1rem;background:rgba(14,165,233,0.1);border-radius:10px;margin-bottom:1rem;font-size:0.9rem;">
+        <strong>Preview Message:</strong><br><br>
+        <span style="color:var(--muted);">
+          {% if result == 'Normal' %}
+          ✅ FetalCare AI: Your fetal health check shows NORMAL ({{ confidence }}% confidence). Keep up the good care! Consult your doctor regularly. - FetalCare AI
+          {% elif result == 'Suspect' %}
+          ⚠️ FetalCare AI: Your fetal health check shows SUSPECT ({{ confidence }}% confidence). Please schedule a doctor visit within 1 week. - FetalCare AI
+          {% else %}
+          🚨 FetalCare AI: URGENT - Your fetal health check shows PATHOLOGICAL ({{ confidence }}% confidence). Please consult your doctor IMMEDIATELY. - FetalCare AI
+          {% endif %}
+        </span>
+      </div>
+      <div style="margin-bottom:1rem;">
+        <label>Twilio Account SID</label>
+        <input type="text" id="twilioSid" placeholder="ACxxxxxxxxxxxxxxxx">
+      </div>
+      <div style="margin-bottom:1rem;">
+        <label>Twilio Auth Token</label>
+        <input type="password" id="twilioToken" placeholder="Your auth token">
+      </div>
+      <div style="margin-bottom:1rem;">
+        <label>Twilio Phone Number</label>
+        <input type="text" id="twilioFrom" placeholder="+1XXXXXXXXXX">
+      </div>
+      <div style="margin-bottom:1rem;">
+        <label>Patient Mobile Number</label>
+        <input type="text" id="patientMobile" value="{{ patient_info.get('mobile', '') }}" placeholder="+91XXXXXXXXXX">
+      </div>
+      <button class="btn btn-success" onclick="sendSMS()" style="width:100%;justify-content:center;">
+        <i class="fa-solid fa-paper-plane"></i> Send SMS Alert
+      </button>
+      <div id="smsStatus" style="margin-top:0.5rem;font-size:0.85rem;text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- Parameters Table -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="margin-bottom:1rem;"><i class="fa-solid fa-table" style="color:var(--primary);"></i> Input Parameters Used</h3>
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+        <thead>
+          <tr style="border-bottom:1px solid var(--border);">
+            <th style="text-align:left;padding:8px;color:var(--muted);font-weight:500;">Parameter</th>
+            <th style="text-align:left;padding:8px;color:var(--muted);font-weight:500;">Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for k, v in record.values.items() %}
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:8px;">{{ feature_labels.get(k, k) }}</td>
+            <td style="padding:8px;color:var(--primary);">{{ v|round(4) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+    <a href="/download_report/{{ session.user }}/0" class="btn btn-primary">
+      <i class="fa-solid fa-file-pdf"></i> Download PDF Report
+    </a>
+    <a href="/predict" class="btn btn-outline">
+      <i class="fa-solid fa-plus"></i> New Prediction
+    </a>
+    {% if session.get('role') == 'doctor' %}
+    <a href="/doctor" class="btn btn-outline"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+    {% else %}
+    <a href="/patient" class="btn btn-outline"><i class="fa-solid fa-gauge"></i> My Dashboard</a>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+const resultData = { result: "{{ result }}", confidence: "{{ confidence }}" };
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  const apiKey = document.getElementById('apiKey').value.trim();
+  addChatMsg(msg, 'user');
+  input.value = '';
+  addChatMsg('⏳ Thinking...', 'ai', 'thinkingMsg');
+  const resp = await fetch('/gemini_chat', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({message: msg, result: resultData.result, confidence: resultData.confidence, api_key: apiKey})
+  });
+  const data = await resp.json();
+  document.getElementById('thinkingMsg')?.remove();
+  addChatMsg(data.reply, 'ai');
+}
+
+function addChatMsg(text, sender, id) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = `chat-msg ${sender==='user' ? 'chat-user' : ''}`;
+  if (id) div.id = id;
+  div.innerHTML = `<div class="chat-bubble chat-bubble-${sender==='user' ? 'user' : 'ai'}">${text}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendSMS() {
+  const sid = document.getElementById('twilioSid').value.trim();
+  const token = document.getElementById('twilioToken').value.trim();
+  const from = document.getElementById('twilioFrom').value.trim();
+  const to = document.getElementById('patientMobile').value.trim();
+  if (!sid || !token || !from || !to) {
+    document.getElementById('smsStatus').innerHTML = '<span style="color:var(--red)">❌ Please fill all SMS fields.</span>';
+    return;
+  }
+  document.getElementById('smsStatus').innerHTML = '<span style="color:var(--primary)">⏳ Sending...</span>';
+  const messages = {
+    'Normal': `✅ FetalCare AI: Your fetal health check shows NORMAL (${resultData.confidence}% confidence). Keep up the good care! - FetalCare AI`,
+    'Suspect': `⚠️ FetalCare AI: Your fetal health shows SUSPECT (${resultData.confidence}% confidence). Please see your doctor within 1 week. - FetalCare AI`,
+    'Pathological': `🚨 FetalCare AI: URGENT - Fetal health shows PATHOLOGICAL (${resultData.confidence}% confidence). Consult doctor IMMEDIATELY. - FetalCare AI`
+  };
+  const body = messages[resultData.result] || messages['Normal'];
+  const authHeader = 'Basic ' + btoa(sid + ':' + token);
+  try {
+    const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method:'POST',
+      headers:{'Authorization': authHeader, 'Content-Type':'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({To: to, From: from, Body: body})
+    });
+    const data = await resp.json();
+    if (data.sid) {
+      document.getElementById('smsStatus').innerHTML = '<span style="color:var(--green)">✅ SMS sent successfully!</span>';
+    } else {
+      document.getElementById('smsStatus').innerHTML = `<span style="color:var(--red)">❌ ${data.message || 'Failed to send SMS'}</span>`;
+    }
+  } catch(e) {
+    document.getElementById('smsStatus').innerHTML = '<span style="color:var(--red)">❌ Network error. Check credentials.</span>';
+  }
+}
+</script>
+{% endblock %}

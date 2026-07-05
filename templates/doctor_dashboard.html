@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem">
+    <div>
+      <h1 style="font-size:1.8rem;color:var(--white)">Doctor Dashboard</h1>
+      <p style="color:var(--muted);font-size:.9rem">Welcome, {{ session.name }}</p>
+    </div>
+    <a href="/register_patient" class="btn btn-primary">+ Register New Patient</a>
+  </div>
+
+  <!-- Stats -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:2rem">
+    {% set total_visits = namespace(n=0) %}
+    {% set normal_v = namespace(n=0) %}
+    {% set suspect_v = namespace(n=0) %}
+    {% set path_v = namespace(n=0) %}
+    {% for pid, pd in patients.items() %}
+      {% for v in pd.visits %}
+        {% set total_visits.n = total_visits.n + 1 %}
+        {% if v.status == 'Normal' %}{% set normal_v.n = normal_v.n + 1 %}{% endif %}
+        {% if v.status == 'Suspect' %}{% set suspect_v.n = suspect_v.n + 1 %}{% endif %}
+        {% if v.status == 'Pathological' %}{% set path_v.n = path_v.n + 1 %}{% endif %}
+      {% endfor %}
+    {% endfor %}
+    <div class="card" style="text-align:center"><div style="font-size:1.8rem;font-weight:700;color:var(--white)">{{ patients|length }}</div><div style="font-size:.82rem;color:var(--muted)">Total Patients</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.8rem;font-weight:700;color:var(--cyan)">{{ total_visits.n }}</div><div style="font-size:.82rem;color:var(--muted)">Total Visits</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.8rem;font-weight:700;color:var(--green)">{{ normal_v.n }}</div><div style="font-size:.82rem;color:var(--muted)">Normal</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.8rem;font-weight:700;color:var(--yellow)">{{ suspect_v.n }}</div><div style="font-size:.82rem;color:var(--muted)">Suspect</div></div>
+    <div class="card" style="text-align:center"><div style="font-size:1.8rem;font-weight:700;color:var(--red)">{{ path_v.n }}</div><div style="font-size:.82rem;color:var(--muted)">Pathological</div></div>
+  </div>
+
+  <!-- Patient List -->
+  <div class="card">
+    <h3 style="color:var(--white);margin-bottom:1.2rem">Registered Patients</h3>
+    {% if patients %}
+    <table>
+      <thead><tr><th>Patient ID</th><th>Name</th><th>Age</th><th>Phone</th><th>Blood Group</th><th>Visits</th><th>Last Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for pid, pd in patients.items() %}
+        {% set last = pd.visits[-1] if pd.visits else none %}
+        <tr>
+          <td style="color:var(--cyan);font-weight:600">{{ pid }}</td>
+          <td style="color:var(--white)">{{ pd.name }}</td>
+          <td>{{ pd.age }} yrs</td>
+          <td>{{ pd.phone }}</td>
+          <td>{{ pd.blood_group }}</td>
+          <td style="color:var(--cyan)">{{ pd.visits|length }}</td>
+          <td>
+            {% if last %}
+            <span class="badge-{{ last.status|lower }}">{{ last.status }}</span>
+            {% else %}<span style="color:var(--muted)">No visits</span>{% endif %}
+          </td>
+          <td>
+            <a href="/patient_profile/{{ pid }}" class="btn btn-outline" style="font-size:.78rem;padding:.3rem .7rem">View Profile</a>
+            <a href="/predict?pid={{ pid }}" class="btn btn-primary" style="font-size:.78rem;padding:.3rem .7rem">New Visit</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:var(--muted)">
+      No patients registered yet. <a href="/register_patient">Register first patient →</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
